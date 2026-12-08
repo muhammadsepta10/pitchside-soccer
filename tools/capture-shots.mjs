@@ -3,7 +3,8 @@
 // and every scene in shots.json, fails on any console error or request outside localhost, and
 // writes each scene as a JPEG into screenshots/ within the kit's limits.
 //
-//   node tools/capture-shots.mjs [--chrome <path>]
+//   node tools/capture-shots.mjs [--chrome <path>] [--live-shot <file.jpg>]
+// --live-shot also saves a frame of the live game after Player 1 has sprinted right and shot.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -98,7 +99,22 @@ try {
   const base = `http://127.0.0.1:${SERVER_PORT}/`;
   // The live game first: it must run a few seconds without a problem.
   await cdp.send('Page.navigate', { url: base });
-  await sleep(3000);
+  await sleep(1800);
+  // Play a moment as Player 1: hold D and Shift, then press K.
+  const key = (type, code, key, keyCode) => cdp.send('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode: keyCode });
+  await key('keyDown', 'ShiftLeft', 'Shift', 16);
+  await key('keyDown', 'KeyD', 'd', 68);
+  await sleep(1500);
+  await key('keyDown', 'KeyK', 'k', 75);
+  await sleep(50);
+  await key('keyUp', 'KeyK', 'k', 75);
+  await sleep(250);
+  if (args.includes('--live-shot')) {
+    const frame = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 80 });
+    writeFileSync(args[args.indexOf('--live-shot') + 1], Buffer.from(frame.data, 'base64'));
+  }
+  await key('keyUp', 'KeyD', 'd', 68);
+  await key('keyUp', 'ShiftLeft', 'Shift', 16);
   const live = await cdp.send('Runtime.evaluate', { expression: 'document.title', returnByValue: true });
   console.log(`live game "${live.result.value}": ${problems.length ? 'PROBLEMS' : 'ok'}`);
 
