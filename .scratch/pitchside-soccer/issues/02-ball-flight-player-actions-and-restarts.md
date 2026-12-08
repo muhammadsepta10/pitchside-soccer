@@ -4,13 +4,17 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Ball flight with height, shadow and bounces; over the bar / wide is not a goal
-- [ ] Short pass, charged shot with visible power meter, lofted/through pass, and mouse pass/shoot in Single Player all work in the browser
-- [ ] Manual and automatic Controlled Player switching, with a marker per human
-- [ ] Tackle and press win the ball back when timed well
-- [ ] Stamina drains, recovers, slows tired players, and is shown as a bar
-- [ ] Throw-in, corner and goal kick are awarded correctly and the human's taker is controllable
-- [ ] Half-time at 45' switches ends; each half starts with a kickoff
-- [ ] Seam 1 tests cover: not a goal over the bar or wide; throw-in side; corner vs goal kick by last touch; half-time with ends switched; Stamina drain/recovery and fatigue; switch on input and automatically on defence; a pass goes towards a teammate; a charged shot leaves the ground and outpaces a short pass
+- [x] Ball flight with height, shadow and bounces; over the bar / wide is not a goal
+- [x] Short pass, charged shot with visible power meter, lofted/through pass, and mouse pass/shoot in Single Player all work in the browser
+- [x] Manual and automatic Controlled Player switching, with a marker per human
+- [x] Tackle and press win the ball back when timed well
+- [x] Stamina drains, recovers, slows tired players, and is shown as a bar
+- [x] Throw-in, corner and goal kick are awarded correctly and the human's taker is controllable
+- [x] Half-time at 45' switches ends; each half starts with a kickoff
+- [x] Seam 1 tests cover: not a goal over the bar or wide; throw-in side; corner vs goal kick by last touch; half-time with ends switched; Stamina drain/recovery and fatigue; switch on input and automatically on defence; a pass goes towards a teammate; a charged shot leaves the ground and outpaces a short pass
+
+## Comments
+
+- 2026-12-08: Resolved on `integration/pitchside-soccer` (head 5542b4e). Left for ticket 03: opponents are not held back from a Restart taker; the placeholder AI steals too easily; computer-v-computer play rarely sends the ball out.

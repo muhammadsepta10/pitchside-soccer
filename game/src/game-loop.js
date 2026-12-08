@@ -4,11 +4,17 @@
 import { createMatch, stepMatch, readMatch, STEP } from './sim/match.js';
 import { dressedClub } from './data/clubs.js';
 import { createCamera, followCamera, snapCamera, makeView, cameraTarget } from './camera.js';
-import { player1Frame, player2Frame, clearPresses } from './input.js';
+import { player1Frame, player2Frame, clearPresses, createMouse } from './input.js';
 import { drawFrame } from './render/frame.js';
 
 const MAX_STEPS_PER_FRAME = 8;
-const HUMAN_FRAMES = [player1Frame, player2Frame];
+const mice = new WeakMap();
+
+/** The one mouse listener for `canvas` (Single Player aiming), made on first use. */
+function mouseFor(canvas) {
+  if (!mice.has(canvas)) mice.set(canvas, createMouse(canvas));
+  return mice.get(canvas);
+}
 
 /** Size the canvas backing store to its CSS size times the device pixel ratio. */
 export function fitCanvas(canvas) {
@@ -37,6 +43,8 @@ export function startMatch(canvas, keyboard, setup, onPhase = () => {}, options 
   const match = createMatch(setup);
   const state = readMatch(match);
   const clubs = matchClubs(state);
+  const mouse = setup.mode === 'single' && !options.attract ? mouseFor(canvas) : null;
+  let view = null;
   const camera = createCamera();
   snapCamera(camera, cameraTarget(state));
   let last = null;
@@ -55,7 +63,7 @@ export function startMatch(canvas, keyboard, setup, onPhase = () => {}, options 
       carry += dt;
       let steps = 0;
       while (carry >= STEP && steps < MAX_STEPS_PER_FRAME) {
-        const inputs = options.attract ? [] : state.humans.map((_, i) => HUMAN_FRAMES[i](keyboard));
+        const inputs = options.attract ? [] : state.humans.map((_, i) => (i === 0 ? player1Frame(keyboard, mouse, view) : player2Frame(keyboard)));
         stepMatch(match, inputs);
         carry -= STEP;
         steps += 1;
@@ -68,7 +76,8 @@ export function startMatch(canvas, keyboard, setup, onPhase = () => {}, options 
       followCamera(camera, cameraTarget(state), dt);
     }
     fitCanvas(canvas);
-    drawFrame(ctx, makeView(camera, canvas.width, canvas.height), state, clubs, clock, { hud: !options.attract });
+    view = makeView(camera, canvas.width, canvas.height);
+    drawFrame(ctx, view, state, clubs, clock, { hud: !options.attract });
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

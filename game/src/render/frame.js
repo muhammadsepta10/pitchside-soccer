@@ -3,11 +3,13 @@
 // half-time and Full Time screens are drawn over it by the screens module.
 import { drawStadium, drawBoards } from './stadium.js';
 import { drawPitch, drawGoal } from './pitch.js';
-import { drawPlayer, drawPlayerShadows, drawControlMarker } from './players.js';
+import { drawPlayer, drawPlayerShadows, drawControlMarker, HUMAN_MARKER_COLOURS } from './players.js';
 import { drawBall, drawBallShadow } from './ball.js';
-import { drawScoreboard, drawControlsHint, drawBanner } from './hud.js';
+import { drawScoreboard, drawControlsHint, drawBanner, drawPlayerGauges } from './hud.js';
 import { drawMinimap } from './minimap.js';
 import { drawControlledCards } from './player-card.js';
+
+const RESTART_TITLES = { 'throw-in': 'THROW-IN', corner: 'CORNER', 'goal-kick': 'GOAL KICK' };
 
 /** How a goal's scorer is named on screen. */
 export function scorerLabel(state, clubs, goal) {
@@ -41,7 +43,9 @@ export function drawFrame(ctx, view, state, clubs, time, options = {}) {
   state.controlled.forEach((id, i) => {
     if (id === null) return;
     const p = state.players[id];
-    drawControlMarker(ctx, view.project(p.x, p.y, 0), i, time);
+    const foot = view.project(p.x, p.y, 0);
+    drawControlMarker(ctx, foot, i, time);
+    drawPlayerGauges(ctx, view, foot, p.stamina, state.humans?.[i]?.charge ?? 0, HUMAN_MARKER_COLOURS[i]);
   });
 
   drawScoreboard(ctx, view, state, clubs);
@@ -59,5 +63,7 @@ export function drawFrame(ctx, view, state, clubs, time, options = {}) {
   } else if (state.phase === 'goal') {
     const goal = state.events.findLast((e) => e.type === 'goal');
     drawBanner(ctx, view, 'GOAL!', `${scorerLabel(state, clubs, goal)}   ${goal.minute}'`, '#f7c823');
+  } else if (state.phase === 'restart' && state.phaseTime < 1.2) {
+    drawBanner(ctx, view, RESTART_TITLES[state.restart.kind], clubs[state.restart.side].name, '#2ee8ff');
   }
 }

@@ -55,10 +55,35 @@ export function drawScoreboard(ctx, view, state, clubs) {
   text(ctx, clockLabel(state.minute), x + teamW * 2 + scoreW + clockW / 2, y + h / 2 + u, 23 * u, '#08210f', 900);
 }
 
+/**
+ * Under a Controlled Player (feet at projected `foot`): his Stamina bar, and while a shot is being
+ * charged (`charge` 0..1) the power meter beneath it. `colour` is the human's marker colour.
+ */
+export function drawPlayerGauges(ctx, view, foot, stamina, charge, colour) {
+  const u = view.height / 720;
+  const w = Math.max(34 * u, foot.scale * 1.9);
+  const h = Math.max(5 * u, foot.scale * 0.16);
+  const x = foot.x - w / 2;
+  const y = foot.y + Math.max(7 * u, foot.scale * 0.35);
+  panel(ctx, x - 2 * u, y - 2 * u, w + 4 * u, h + 4 * u, 3 * u, 'rgba(8,12,20,0.75)');
+  ctx.fillStyle = stamina > 0.5 ? colour : stamina > 0.25 ? '#f7c823' : '#ff5a4a';
+  ctx.fillRect(x, y, w * Math.max(0, Math.min(1, stamina)), h);
+  if (charge <= 0) return;
+  const py = y + h + 5 * u;
+  const ph = h * 1.6;
+  panel(ctx, x - 2 * u, py - 2 * u, w + 4 * u, ph + 4 * u, 3 * u, 'rgba(8,12,20,0.8)');
+  const grad = ctx.createLinearGradient(x, 0, x + w, 0);
+  grad.addColorStop(0, '#2bd46b');
+  grad.addColorStop(0.6, '#f7c823');
+  grad.addColorStop(1, '#ff3b30');
+  ctx.fillStyle = grad;
+  ctx.fillRect(x, py, w * Math.min(1, charge), ph);
+}
+
 /** The controls for Player 1 along the bottom edge. */
 export function drawControlsHint(ctx, view) {
   const u = view.height / 720;
-  const label = 'P1   WASD move   ·   Shift sprint   ·   K shoot';
+  const label = 'P1  WASD move · Shift sprint · J pass/tackle · K hold shoot/press · L lob · Q switch · Mouse: L pass, R shoot';
   ctx.font = `700 ${14 * u}px ${FONT}`;
   const w = ctx.measureText(label).width + 28 * u;
   panel(ctx, view.width / 2 - w / 2, view.height - 40 * u, w, 26 * u, 13 * u, 'rgba(8,12,20,0.62)');

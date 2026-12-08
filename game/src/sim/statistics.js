@@ -23,11 +23,14 @@ function atGoalLine(ball, lineX) {
   return { y: ball.y + ball.vy * t, z: ball.z + ball.vz * t - (GRAVITY * t * t) / 2 };
 }
 
+/** Kick kinds (as the Match simulation names them) that count as passes; a throw-in does not. */
+const PASS_KINDS = new Set(['pass', 'lob', 'clear']);
+
 /**
- * Count the kick `player` (of `team`) just made with the ball now moving. `kind` is 'shot' or
- * 'pass' when the kicker's intent is known; otherwise a kick aimed at the goal mouth from within
- * shooting range is a shot and any other kick a pass. A shot is on target when its line crosses
- * the goal line between the posts and under the bar.
+ * Count the kick a player of `team` just made with the ball now moving. `kind` ('shot', 'pass',
+ * 'lob', 'clear', 'throw') says what the kicker meant when known; without it a kick aimed at the
+ * goal mouth from within shooting range is a shot and any other kick a pass. A shot is on target
+ * when its line crosses the goal line between the posts and under the bar.
  */
 export function recordKick(stats, team, ball, kind) {
   const side = team.side;
@@ -36,7 +39,7 @@ export function recordKick(stats, team, ball, kind) {
   const mouth = reach ? Math.abs(reach.y - PITCH.width / 2) : Infinity;
   const isShot = kind ? kind === 'shot' : Math.abs(lineX - ball.x) < SHOT_RANGE && mouth < PITCH.goalWidth / 2 + SHOT_MOUTH_MARGIN;
   if (!isShot) {
-    stats.passes[side] += 1;
+    if (!kind || PASS_KINDS.has(kind)) stats.passes[side] += 1;
     return;
   }
   stats.shots[side] += 1;
