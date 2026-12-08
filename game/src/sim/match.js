@@ -47,7 +47,7 @@ const SHOT_SPEED_MAX = 31;
 const SHOT_LIFT_MIN = 0.8;
 const SHOT_LIFT_MAX = 7.5;
 /** A shoot press with no hold (`shoot: true`) shoots at this charge. */
-const QUICK_SHOT_CHARGE = 0.55;
+const QUICK_SHOT_CHARGE = 0.7;
 const KICK_COOLDOWN = 0.35;
 const SWITCH_MARGIN = 2.5;
 const SWITCH_COOLDOWN = 0.4;

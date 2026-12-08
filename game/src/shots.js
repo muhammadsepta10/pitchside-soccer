@@ -38,9 +38,12 @@ export function autopilot(state) {
 
 function looksLive(state) {
   const b = state.ball;
-  const nearGoal = b.x > PITCH.length - 17 && b.x < PITCH.length - 6;
+  // Towards the goal the home Team attacks (it switches ends at half-time).
+  const forward = state.teams[0].attacksRight ? 1 : -1;
+  const fromGoal = forward > 0 ? PITCH.length - b.x : b.x;
+  const nearGoal = fromGoal > 6 && fromGoal < 17;
   const central = Math.abs(b.y - PITCH.width / 2) < 12;
-  const shotAtGoal = b.vx > 12 && b.z > 0.95 && b.vz < 0.6 && state.ball.lastTouchSide === 0;
+  const shotAtGoal = b.vx * forward > 12 && b.z > 0.95 && b.vz < 0.6 && state.ball.lastTouchSide === 0;
   return state.phase === 'play' && shotAtGoal && nearGoal && central && state.minute > 20 && state.score[0] + state.score[1] > 0;
 }
 

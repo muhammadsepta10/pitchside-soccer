@@ -2,7 +2,7 @@
 // and draws each animation frame.
 import { createMatch, stepMatch, readMatch, STEP } from './sim/match.js';
 import { createCamera, followCamera, snapCamera, makeView } from './camera.js';
-import { player1Frame, consumePress } from './input.js';
+import { player1Frame, consumePress, createMouse } from './input.js';
 import { drawFrame } from './render/frame.js';
 
 const MAX_STEPS_PER_FRAME = 8;
@@ -34,6 +34,8 @@ export function cameraFocus(state) {
 export function startGameLoop(canvas, keyboard, setup, onPhase = () => {}) {
   const ctx = canvas.getContext('2d');
   let match = createMatch(setup);
+  const mouse = setup.mode === 'single' ? createMouse(canvas) : null;
+  let view = null;
   const camera = createCamera();
   snapCamera(camera, cameraFocus(readMatch(match)));
   let last = null;
@@ -54,7 +56,7 @@ export function startGameLoop(canvas, keyboard, setup, onPhase = () => {}) {
     }
     let steps = 0;
     while (carry >= STEP && steps < MAX_STEPS_PER_FRAME) {
-      stepMatch(match, [player1Frame(keyboard)]);
+      stepMatch(match, [player1Frame(keyboard, mouse, view)]);
       carry -= STEP;
       steps += 1;
     }
@@ -65,7 +67,8 @@ export function startGameLoop(canvas, keyboard, setup, onPhase = () => {}) {
     }
     followCamera(camera, cameraFocus(state), dt);
     fitCanvas(canvas);
-    drawFrame(ctx, makeView(camera, canvas.width, canvas.height), state, setup.clubs, clock, { hint: true });
+    view = makeView(camera, canvas.width, canvas.height);
+    drawFrame(ctx, view, state, setup.clubs, clock, { hint: true });
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
