@@ -4,10 +4,14 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Camera follows the Controlled Player smoothly, side-on with a tilt; minimap is accurate
-- [ ] Local Two Player works end to end with Player 2's keys and a camera framing both humans
-- [ ] Six original Clubs with code-drawn crests, kits with clash handling, and named, numbered rosters; no real Club, player, name or logo
-- [ ] Every menu step works from title to kickoff, with the chosen Clubs, Mode, Difficulty and Match Length applied
-- [ ] Pause, half-time and Full Time screens work; Full Time shows scorers and statistics and leads to play again or menu
+- [x] Camera follows the Controlled Player smoothly, side-on with a tilt; minimap is accurate
+- [x] Local Two Player works end to end with Player 2's keys and a camera framing both humans
+- [x] Six original Clubs with code-drawn crests, kits with clash handling, and named, numbered rosters; no real Club, player, name or logo
+- [x] Every menu step works from title to kickoff, with the chosen Clubs, Mode, Difficulty and Match Length applied
+- [x] Pause, half-time and Full Time screens work; Full Time shows scorers and statistics and leads to play again or menu
+
+## Comments
+
+- 2026-12-08: Resolved on `integration/pitchside-soccer` (merge of 40ffc16). Notes for later: the computer almost always shoots on target (ticket 03 may add misses); the zoomed-out Local Two Player view shows a blank band above the stands (ticket 05). New `?shot=` scenes: title, mode, clubs, setup, pause, halftime; `?play` skips the menus.
