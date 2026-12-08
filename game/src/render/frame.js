@@ -1,22 +1,26 @@
 // One rendered frame of a Match: stadium, pitch, goals, players and ball in depth order, then the
-// HUD and any message for the current phase.
+// HUD (scoreboard, minimap, Controlled Player names) and any banner for the current phase. The
+// half-time and Full Time screens are drawn over it by the screens module.
 import { drawStadium, drawBoards } from './stadium.js';
 import { drawPitch, drawGoal } from './pitch.js';
 import { drawPlayer, drawPlayerShadows, drawControlMarker } from './players.js';
 import { drawBall, drawBallShadow } from './ball.js';
-import { drawScoreboard, drawControlsHint, drawBanner, drawFullTime } from './hud.js';
+import { drawScoreboard, drawControlsHint, drawBanner } from './hud.js';
+import { drawMinimap } from './minimap.js';
+import { drawControlledCards } from './player-card.js';
 
 /** How a goal's scorer is named on screen. */
 export function scorerLabel(state, clubs, goal) {
   const scorer = state.players[goal.scorerId];
   if (!scorer) return clubs[goal.side].shortName;
   const own = scorer.side !== goal.side ? ' (og)' : '';
-  return `#${scorer.number} ${clubs[scorer.side].shortName}${own}`;
+  return `${scorer.name ?? `#${scorer.number} ${clubs[scorer.side].shortName}`}${own}`;
 }
 
 /**
- * Draw `state` (the Match's readable state) through `view`. `clubs` = [home, away] Club data,
- * `time` = seconds for animation, `options.hint` shows the controls hint.
+ * Draw `state` (the Match's readable state) through `view`. `clubs` = [home, away] Clubs dressed
+ * in the kit each Team wears (see dressedClub), `time` = seconds for animation, `options.hint`
+ * shows the controls hint, `options.hud === false` leaves out the HUD and banners (title screen).
  */
 export function drawFrame(ctx, view, state, clubs, time, options = {}) {
   drawStadium(ctx, view, time);
@@ -33,6 +37,7 @@ export function drawFrame(ctx, view, state, clubs, time, options = {}) {
     if (item.isBall) drawBall(ctx, view, state.ball);
     else drawPlayer(ctx, view, item, clubs[item.side], time);
   }
+  if (options.hud === false) return;
   state.controlled.forEach((id, i) => {
     if (id === null) return;
     const p = state.players[id];
@@ -41,6 +46,10 @@ export function drawFrame(ctx, view, state, clubs, time, options = {}) {
 
   drawScoreboard(ctx, view, state, clubs);
   if (options.hint) drawControlsHint(ctx, view);
+  if (state.phase !== 'fulltime' && state.phase !== 'halftime') {
+    drawMinimap(ctx, view, state, clubs);
+    drawControlledCards(ctx, view, state, clubs);
+  }
 
   if (state.phase === 'kickoff') {
     const sub = state.step < 2
@@ -50,7 +59,5 @@ export function drawFrame(ctx, view, state, clubs, time, options = {}) {
   } else if (state.phase === 'goal') {
     const goal = state.events.findLast((e) => e.type === 'goal');
     drawBanner(ctx, view, 'GOAL!', `${scorerLabel(state, clubs, goal)}   ${goal.minute}'`, '#f7c823');
-  } else if (state.phase === 'fulltime') {
-    drawFullTime(ctx, view, state, clubs, (goal) => scorerLabel(state, clubs, goal));
   }
 }

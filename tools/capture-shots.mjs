@@ -97,8 +97,11 @@ try {
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
 
   const base = `http://127.0.0.1:${SERVER_PORT}/`;
-  // The live game first: it must run a few seconds without a problem.
+  // The title screen and its menus must load cleanly.
   await cdp.send('Page.navigate', { url: base });
+  await sleep(1200);
+  // The live game (menus skipped): it must run a few seconds without a problem.
+  await cdp.send('Page.navigate', { url: `${base}?play` });
   await sleep(1800);
   // Play a moment as Player 1: hold D and Shift, then press K.
   const key = (type, code, key, keyCode) => cdp.send('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode: keyCode });

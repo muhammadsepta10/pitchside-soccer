@@ -104,9 +104,9 @@ export function drawControlMarker(ctx, foot, humanIndex, time) {
   ctx.fillText(`P${humanIndex + 1}`, x, y - w * 1.35);
 }
 
-/** The kit `player` wears: his Club's home kit, or the keeper's shirt for a Goalkeeper. */
+/** The kit `player` wears: the kit his Team wears (club.kit, else home), or the keeper's shirt for a Goalkeeper. */
 export function kitFor(player, club) {
-  const base = club.home;
+  const base = club.kit ?? club.home;
   const skin = SKIN[(player.number * 7 + player.side * 3) % SKIN.length];
   if (player.role !== 'GK') return { ...base, skin };
   return { shirt: club.keeper, sleeves: club.keeper, shorts: '#1a1a1a', socks: club.keeper, number: '#111111', skin };
