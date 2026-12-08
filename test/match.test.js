@@ -17,10 +17,21 @@ function untilInPlay(match) {
   assert.equal(readMatch(match).phase, 'play');
 }
 
-/** A shot from just in front of the right goal, under the bar and over the Goalkeeper's reach. */
+/** A shot already past the Goalkeeper, inside the far post and under the bar. */
 function shootIntoRightGoal(match) {
-  placeBall(match, { x: PITCH.length - 2, y: PITCH.width / 2 + 1, z: 1.6, vx: 20, vy: 0, vz: 0 });
+  placeBall(match, { x: PITCH.length - 0.4, y: PITCH.width / 2 + PITCH.goalWidth / 2 - 0.4, z: 1, vx: 20, vy: 0, vz: 0 });
 }
+
+test('a Goalkeeper gathers a ball rolled at the middle of his goal and kicks it clear', () => {
+  const match = createMatch(SETUP);
+  untilInPlay(match);
+  placeBall(match, { x: PITCH.length - 8, y: PITCH.width / 2, z: 0, vx: 12, vy: 0, vz: 0 });
+  run(match, 2);
+  const state = readMatch(match);
+  assert.deepEqual(state.score, [0, 0]);
+  const keeper = state.players.find((p) => p.side === 1 && p.role === 'GK');
+  assert.ok(state.events.some((e) => e.type === 'kick' && e.playerId === keeper.id));
+});
 
 test('a ball wholly over the right goal line between the posts is a goal for the home Team', () => {
   const match = createMatch(SETUP);

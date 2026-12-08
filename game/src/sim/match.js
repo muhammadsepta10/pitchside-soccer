@@ -6,7 +6,7 @@
 //   stepMatch(match, [player1Frame, player2Frame]);   // frame: { moveX, moveY, sprint, shoot }
 //   const state = readMatch(match);                   // read-only view, see MatchState below
 import { PITCH } from './pitch.js';
-import { createRandom } from './random.js';
+import { createRandom, nextRandom } from './random.js';
 import { stepBall, keepInPlay, settleInNet, ballSpeed } from './ball-physics.js';
 import { movePlayer } from './player-movement.js';
 import { clockMinute, goalCrossed, FULL_TIME_MINUTE } from './rules.js';
@@ -25,9 +25,14 @@ const CONTROL_RADIUS = 0.95;
 /** Fastest ball (m/s) an outfield player / a Goalkeeper can bring under control. */
 const CONTROL_SPEED = 15;
 const GK_CONTROL_SPEED = 30;
+/** Highest ball (m) an outfield player can control; a Goalkeeper in his area reaches higher and wider. */
+const CONTROL_HEIGHT = 1.0;
+const GK_REACH = 1.6;
+const GK_REACH_FAST = 1.1;
+const GK_REACH_HEIGHT = 2.3;
 const STEAL_RADIUS = 0.9;
 const SHOT_SPEED = 25;
-const SHOT_LIFT = 3.2;
+const SHOT_LIFT = 4.6;
 const KICK_COOLDOWN = 0.35;
 const SWITCH_MARGIN = 2.5;
 const SWITCH_COOLDOWN = 0.4;
@@ -278,7 +283,7 @@ function resolvePossession(match) {
     if (current.ownedTime > 0.5) {
       for (const p of state.players) {
         if (p.side === current.side || p.kickCooldown > 0) continue;
-        if (Math.hypot(p.x - ball.x, p.y - ball.y) < STEAL_RADIUS && match.rng && nextChance(match) < 0.05) {
+        if (Math.hypot(p.x - ball.x, p.y - ball.y) < STEAL_RADIUS && nextRandom(match.rng) < 0.05) {
           takePossession(state, p);
           current.kickCooldown = 0.5;
           return;
@@ -287,25 +292,25 @@ function resolvePossession(match) {
     }
     return;
   }
-  if (ball.z > 1.0) return;
   const speed = ballSpeed(ball);
   let best = null;
-  let bestD = CONTROL_RADIUS;
+  let bestD = Infinity;
   for (const p of state.players) {
     if (p.kickCooldown > 0) continue;
-    if (speed > (p.role === 'GK' ? GK_CONTROL_SPEED : CONTROL_SPEED)) continue;
+    const keeper = p.role === 'GK' && inOwnPenaltyArea(state, p);
+    if (speed > (keeper ? GK_CONTROL_SPEED : CONTROL_SPEED)) continue;
+    if (ball.z > (keeper ? GK_REACH_HEIGHT : CONTROL_HEIGHT)) continue;
     const d = Math.hypot(p.x - ball.x, p.y - ball.y);
-    if (d < bestD) { bestD = d; best = p; }
+    const reach = keeper ? (speed > 18 ? GK_REACH_FAST : GK_REACH) : CONTROL_RADIUS;
+    if (d < reach && d < bestD) { bestD = d; best = p; }
   }
   if (best) takePossession(state, best);
 }
 
-function nextChance(match) {
-  // Imported lazily to keep the dependency list above about the rules.
-  return chance(match.rng);
+function inOwnPenaltyArea(state, player) {
+  const fromOwnLine = state.teams[player.side].attacksRight ? player.x : PITCH.length - player.x;
+  return fromOwnLine < PITCH.penaltyAreaDepth && Math.abs(player.y - PITCH.width / 2) < PITCH.penaltyAreaWidth / 2;
 }
-
-import { nextRandom as chance } from './random.js';
 
 function carryBall(state) {
   const p = owner(state);

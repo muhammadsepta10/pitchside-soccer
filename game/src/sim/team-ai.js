@@ -23,8 +23,10 @@ export const FORMATION = Object.freeze([
   { number: 10, role: 'FW', x: 47, y: 29 },
 ]);
 
-const SHOOTING_RANGE = 23;
+const SHOOTING_RANGE = 18;
 const PRESSURE_DISTANCE = 2.4;
+/** Share of running speed a Goalkeeper moves across his line to meet a shot. */
+const KEEPER_SHOT_SPEED_SHARE = 0.75;
 
 function toWorld(team, x, y) {
   return team.attacksRight ? { x, y } : { x: PITCH.length - x, y: PITCH.width - y };
@@ -50,7 +52,7 @@ export function shapeSpot(player, team, ball, inPossession) {
   const slot = FORMATION[player.slot];
   if (slot.role === 'GK') {
     const lineX = team.attacksRight ? 1.4 : PITCH.length - 1.4;
-    const y = PITCH.width / 2 + Math.max(-2.8, Math.min(2.8, (ball.y - PITCH.width / 2) * 0.25));
+    const y = PITCH.width / 2 + Math.max(-3, Math.min(3, (ball.y - PITCH.width / 2) * 0.4));
     return { x: lineX, y };
   }
   const ballAlong = team.attacksRight ? ball.x : PITCH.length - ball.x;
@@ -116,7 +118,9 @@ function carry(player, team, players, ball, rng) {
   }
   const toGoal = Math.hypot(goalX - player.x, goalY - player.y);
   if (toGoal < SHOOTING_RANGE && player.ownedTime > 0.25) {
-    const aimY = goalY + randomBetween(rng, -3.1, 3.1);
+    // Aim inside the post farther from the Goalkeeper's side of the goal.
+    const farSide = player.y < goalY ? 1 : -1;
+    const aimY = goalY + farSide * (PITCH.goalWidth / 2 - randomBetween(rng, 0.3, 2.2));
     return { dirX: 0, dirY: 0, sprint: false, kick: kickTowards(player.x, player.y, goalX, aimY, randomBetween(rng, 21, 27), randomBetween(rng, 1.5, 5.5)) };
   }
   const pressed = nearestOpponentDistance(player, players) < PRESSURE_DISTANCE;
@@ -145,6 +149,15 @@ export function decide(player, team, players, ball, owner, chaser, rng) {
   if (player.role === 'GK') {
     const ownGoalX = team.attacksRight ? 0 : PITCH.length;
     const ballNear = Math.hypot(ball.x - ownGoalX, ball.y - PITCH.width / 2) < 15;
+    const lineX = team.attacksRight ? 1.4 : PITCH.length - 1.4;
+    const incoming = owner === null && (lineX - ball.x) * ball.vx > 0 && Math.abs(ball.vx) > 8;
+    if (incoming) {
+      // A shot: get across to where it will cross his line.
+      const t = (lineX - ball.x) / ball.vx;
+      const y = Math.max(PITCH.width / 2 - 4, Math.min(PITCH.width / 2 + 4, ball.y + ball.vy * t));
+      const move = towards(player, lineX, y, 0.3);
+      return { dirX: move.dirX * KEEPER_SHOT_SPEED_SHARE, dirY: move.dirY * KEEPER_SHOT_SPEED_SHARE, sprint: false, kick: null };
+    }
     if (owner === null && ballNear) return { ...towards(player, ball.x, ball.y, 1), sprint: true, kick: null };
     const spot = shapeSpot(player, team, ball, inPossession);
     return { ...towards(player, spot.x, spot.y, 1.5), sprint: false, kick: null };
