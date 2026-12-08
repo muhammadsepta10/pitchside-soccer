@@ -1,5 +1,5 @@
 // Ball physics: rolling with friction on the grass, flight under gravity, and bounces.
-import { PITCH } from './pitch.js';
+import { PITCH, GOAL_POSTS_Y } from './pitch.js';
 
 const GRAVITY = 9.81;
 /** Proportional drag on the ground (1/s) and a constant rolling resistance (m/s²). */
@@ -45,19 +45,66 @@ export function ballSpeed(ball) {
   return Math.hypot(ball.vx, ball.vy);
 }
 
+const POST_RADIUS = 0.06;
+
 /**
- * Keep a ball that went over a touchline or wide of the goal inside the pitch by bouncing it back
- * (a stand-in until Restarts exist). Returns true when it bounced.
+ * Bounce a loose ball that met a post or the crossbar while moving from `prev` {x, y, z} to its
+ * current position. Returns true when it hit the goal frame.
  */
-export function keepInPlay(ball) {
+export function hitGoalFrame(prev, ball) {
   const r = PITCH.ballRadius;
-  let bounced = false;
-  const inMouth = Math.abs(ball.y - PITCH.width / 2) < PITCH.goalWidth / 2 && ball.z < PITCH.goalHeight;
-  if (ball.y < r) { ball.y = r; ball.vy = Math.abs(ball.vy) * 0.4; bounced = true; }
-  if (ball.y > PITCH.width - r) { ball.y = PITCH.width - r; ball.vy = -Math.abs(ball.vy) * 0.4; bounced = true; }
-  if (!inMouth && ball.x < r) { ball.x = r; ball.vx = Math.abs(ball.vx) * 0.4; bounced = true; }
-  if (!inMouth && ball.x > PITCH.length - r) { ball.x = PITCH.length - r; ball.vx = -Math.abs(ball.vx) * 0.4; bounced = true; }
-  return bounced;
+  for (const lineX of [0, PITCH.length]) {
+    const outward = lineX === 0 ? -1 : 1;
+    if ((prev.x - lineX) * outward > 0 || (ball.x - lineX) * outward < 0) continue;
+    const t = ball.x === prev.x ? 1 : (lineX - prev.x) / (ball.x - prev.x);
+    const y = prev.y + (ball.y - prev.y) * t;
+    const z = prev.z + (ball.z - prev.z) * t;
+    const postY = Math.abs(y - GOAL_POSTS_Y[0]) < Math.abs(y - GOAL_POSTS_Y[1]) ? GOAL_POSTS_Y[0] : GOAL_POSTS_Y[1];
+    const near = Math.abs(y - postY);
+    const betweenPosts = y > GOAL_POSTS_Y[0] && y < GOAL_POSTS_Y[1];
+    const onPost = near < r + POST_RADIUS && z < PITCH.goalHeight + r;
+    const onBar = betweenPosts && Math.abs(z - PITCH.goalHeight) < r + POST_RADIUS;
+    if (!onPost && !onBar) continue;
+    ball.x = lineX - outward * (r + POST_RADIUS + 0.01);
+    ball.vx = -ball.vx * 0.55;
+    if (onPost) ball.vy += (y < postY ? -1 : 1) * Math.abs(ball.vx) * 0.3;
+    if (onBar) ball.vz = (z > PITCH.goalHeight ? 1 : -1) * Math.abs(ball.vz) * 0.5;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * The speed to roll a ground pass so it covers `distance` metres and still arrives at
+ * `arriveSpeed` m/s, given the grass's drag (capped at `maxSpeed`).
+ */
+export function groundPassSpeed(distance, arriveSpeed = 5, maxSpeed = 26) {
+  const k = ROLL_DRAG;
+  const c = ROLL_RESISTANCE;
+  const travelled = (v0) => (v0 - arriveSpeed) / k - (c / (k * k)) * Math.log((k * v0 + c) / (k * arriveSpeed + c));
+  let lo = arriveSpeed;
+  let hi = maxSpeed;
+  if (travelled(hi) <= distance) return hi;
+  for (let i = 0; i < 30; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (travelled(mid) < distance) lo = mid;
+    else hi = mid;
+  }
+  return hi;
+}
+
+/**
+ * A lofted kick from (fromX, fromY) that lands about at (toX, toY): { vx, vy, vz }. Longer
+ * kicks fly higher.
+ */
+export function loftedKick(fromX, fromY, toX, toY) {
+  const dx = toX - fromX;
+  const dy = toY - fromY;
+  const d = Math.hypot(dx, dy) || 1;
+  const vz = Math.max(4.5, Math.min(13, 3 + d * 0.2));
+  const flight = (2 * vz) / GRAVITY;
+  const speed = Math.min(30, d / (flight * (1 - AIR_DRAG * flight * 0.5)));
+  return { vx: (dx / d) * speed, vy: (dy / d) * speed, vz };
 }
 
 /** Hold a ball that is in the net inside the goal frame, losing its pace. */

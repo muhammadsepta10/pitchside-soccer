@@ -4,6 +4,7 @@
 // his line and clears the ball upfield.
 import { PITCH } from './pitch.js';
 import { nextRandom, randomBetween } from './random.js';
+import { loftedKick } from './ball-physics.js';
 
 /**
  * The 4-4-2 shape for a Team attacking towards +x, in metres from its own goal line:
@@ -170,4 +171,41 @@ export function decide(player, team, players, ball, owner, chaser, rng) {
   }
   const spot = shapeSpot(player, team, ball, inPossession);
   return { ...towards(player, spot.x, spot.y, 4), sprint: false, kick: null };
+}
+
+/**
+ * How the computer takes a Restart of `kind` ('throw-in' | 'corner' | 'goal-kick') with `taker`:
+ * the ball's velocity { vx, vy, vz }.
+ */
+export function restartKick(taker, team, players, kind, rng) {
+  const goalX = team.attacksRight ? PITCH.length : 0;
+  if (kind === 'corner') {
+    // Swing it into the box around the penalty spot.
+    const tx = goalX + (team.attacksRight ? -1 : 1) * randomBetween(rng, 7, 13);
+    const ty = PITCH.width / 2 + randomBetween(rng, -6, 6);
+    return loftedKick(taker.x, taker.y, tx, ty);
+  }
+  let best = null;
+  let bestScore = -Infinity;
+  for (const mate of players) {
+    if (mate.side !== taker.side || mate === taker || mate.role === 'GK') continue;
+    const d = Math.hypot(mate.x - taker.x, mate.y - taker.y);
+    const progress = (mate.x - taker.x) * (team.attacksRight ? 1 : -1);
+    const space = Math.min(8, nearestOpponentDistance(mate, players));
+    const score = kind === 'throw-in'
+      ? space * 1.2 - Math.abs(d - 12) * 0.5 + progress * 0.2
+      : space * 1.5 - Math.abs(d - 40) * 0.3 + progress * 0.1;
+    if (score > bestScore) { bestScore = score; best = mate; }
+  }
+  const target = best ?? { x: PITCH.length / 2, y: PITCH.width / 2 };
+  if (kind === 'throw-in') return throwTo(taker.x, taker.y, target.x, target.y);
+  return loftedKick(taker.x, taker.y, target.x, target.y);
+}
+
+/** A throw-in from (fromX, fromY) to (toX, toY): a gentle lob no faster than a throw. */
+export function throwTo(fromX, fromY, toX, toY) {
+  const kick = loftedKick(fromX, fromY, toX, toY);
+  const speed = Math.hypot(kick.vx, kick.vy);
+  const k = speed > 15 ? 15 / speed : 1;
+  return { vx: kick.vx * k, vy: kick.vy * k, vz: Math.min(kick.vz, 5) };
 }
