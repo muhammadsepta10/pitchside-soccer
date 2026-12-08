@@ -11,6 +11,8 @@ import { stepBall, keepInPlay, settleInNet, ballSpeed } from './ball-physics.js'
 import { movePlayer } from './player-movement.js';
 import { clockMinute, goalCrossed, FULL_TIME_MINUTE } from './rules.js';
 import { FORMATION, kickoffSpot, decide } from './team-ai.js';
+import { clubById, resolveKits } from '../data/clubs.js';
+import { createStats, recordKick, recordPossession } from './statistics.js';
 
 /** Seconds per simulation step. */
 export const STEPS_PER_SECOND = 60;
@@ -55,18 +57,21 @@ export const NO_INPUT = Object.freeze({ moveX: 0, moveY: 0, sprint: false, shoot
  */
 export function createMatch(setup = {}) {
   const s = { ...DEFAULT_SETUP, ...setup };
+  const kits = resolveKits(s.homeClub, s.awayClub);
   const teams = [
-    { side: 0, club: s.homeClub, attacksRight: true },
-    { side: 1, club: s.awayClub, attacksRight: false },
+    { side: 0, club: s.homeClub, kit: kits[0], attacksRight: true },
+    { side: 1, club: s.awayClub, kit: kits[1], attacksRight: false },
   ];
   const players = [];
   for (const team of teams) {
+    const roster = clubById(team.club).roster;
     FORMATION.forEach((slot, index) => {
       players.push({
         id: players.length,
         side: team.side,
         slot: index,
         number: slot.number,
+        name: roster.find((r) => r.number === slot.number)?.name ?? `Player ${slot.number}`,
         role: slot.role,
         x: 0, y: 0, vx: 0, vy: 0,
         facingX: team.attacksRight ? 1 : -1,
@@ -94,6 +99,7 @@ export function createMatch(setup = {}) {
     humans,
     controlled: humans.map(() => null),
     events: [],
+    stats: createStats(),
   };
   const match = { state, rng: createRandom(s.seed) };
   lineUpForKickoff(match, 0);
@@ -103,9 +109,10 @@ export function createMatch(setup = {}) {
 /**
  * The Match's observable state (read it, do not change it):
  * { setup, step, seconds, minute (0..90), phase ('kickoff'|'play'|'goal'|'fulltime'), kickoffSide,
- *   score [home, away], teams [{side, club, attacksRight}], players [{id, side, number, role, x, y,
+ *   score [home, away], teams [{side, club, kit ('home'|'away'), attacksRight}], players [{id, side, number, name, role, x, y,
  *   vx, vy, facingX, facingY, stamina, sprinting}], ball {x, y, z, vx, vy, vz, ownerId,
- *   lastTouchSide}, controlled [player id per human], events [{type, step, minute, ...}] }
+ *   lastTouchSide}, controlled [player id per human], events [{type, step, minute, ...}],
+ *   stats {shots, shotsOnTarget, passes, possession (% per Team)} each [home, away] }
  */
 export function readMatch(match) {
   return match.state;
@@ -196,7 +203,7 @@ function takePossession(state, player) {
   ball.lastTouchSide = player.side;
 }
 
-function kick(state, player, vx, vy, vz) {
+function kick(state, player, vx, vy, vz, kind) {
   const ball = state.ball;
   ball.ownerId = null;
   ball.vx = vx;
@@ -205,6 +212,7 @@ function kick(state, player, vx, vy, vz) {
   ball.lastTouchId = player.id;
   ball.lastTouchSide = player.side;
   player.kickCooldown = KICK_COOLDOWN;
+  recordKick(state.stats, state.teams[player.side], ball, kind);
   emit(state, { type: 'kick', playerId: player.id, side: player.side, power: Math.hypot(vx, vy, vz) });
 }
 
@@ -260,13 +268,13 @@ function movePlayers(match, inputs, allowKicks) {
       const frame = inputs[humanIndex] ?? NO_INPUT;
       let kickVel = null;
       if (frame.shoot && ballOwner === p) {
-        kickVel = { vx: p.facingX * SHOT_SPEED, vy: p.facingY * SHOT_SPEED, vz: SHOT_LIFT };
+        kickVel = { vx: p.facingX * SHOT_SPEED, vy: p.facingY * SHOT_SPEED, vz: SHOT_LIFT, kind: 'shot' };
       }
       intent = { dirX: frame.moveX ?? 0, dirY: frame.moveY ?? 0, sprint: !!frame.sprint, kick: kickVel };
     } else {
       intent = decide(p, state.teams[p.side], state.players, state.ball, ballOwner, chasers[p.side], match.rng);
     }
-    if (allowKicks && intent.kick && ballOwner === p) kick(state, p, intent.kick.vx, intent.kick.vy, intent.kick.vz);
+    if (allowKicks && intent.kick && ballOwner === p) kick(state, p, intent.kick.vx, intent.kick.vy, intent.kick.vz, intent.kick.kind);
     movePlayer(p, intent.dirX, intent.dirY, intent.sprint, STEP);
     p.x = Math.max(-1.5, Math.min(PITCH.length + 1.5, p.x));
     p.y = Math.max(-1.5, Math.min(PITCH.width + 1.5, p.y));
@@ -332,6 +340,7 @@ function playStep(match, inputs) {
   else carryBall(state);
   resolvePossession(match);
   if (state.ball.ownerId !== null) carryBall(state);
+  recordPossession(state.stats, state.ball, owner(state)?.side);
 
   const crossed = goalCrossed(state.ball);
   if (crossed) {
