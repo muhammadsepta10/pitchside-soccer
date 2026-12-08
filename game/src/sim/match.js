@@ -106,7 +106,7 @@ export function createMatch(setup = {}) {
       });
     });
   }
-  const humans = (MODES[s.mode] ?? MODES.single).map((side) => ({ side, switchCooldown: 0, manualHold: 0, charge: 0 }));
+  const humans = (MODES[s.mode] ?? MODES.single).map((side) => ({ side, switchCooldown: 0, manualHold: 0, charge: 0, receiverId: null }));
   const state = {
     setup: s,
     step: 0,
@@ -262,6 +262,7 @@ function startPlay(match) {
 
 function takePossession(state, player) {
   const ball = state.ball;
+  for (const human of state.humans) human.receiverId = null;
   if (ball.ownerId !== player.id) player.ownedTime = 0;
   ball.ownerId = player.id;
   ball.lastTouchId = player.id;
@@ -385,8 +386,7 @@ function humanPass(state, humanIndex, p, frame, lofted) {
       const forward = state.teams[p.side].attacksRight ? 1 : -1;
       if ((mate.x - p.x) * forward > 5) tx += forward * 4;
     }
-    state.controlled[humanIndex] = mate.id;
-    state.humans[humanIndex].manualHold = MANUAL_SWITCH_HOLD;
+    handTo(state, humanIndex, mate);
   } else if (dir.aim) {
     tx = dir.aim.x;
     ty = dir.aim.y;
@@ -400,6 +400,13 @@ function humanPass(state, humanIndex, p, frame, lofted) {
   return { vx: ((tx - p.x) / d) * speed, vy: ((ty - p.y) / d) * speed, vz: 0 };
 }
 
+/** Give the human control of the receiver of his pass; with no movement input he goes to meet it. */
+function handTo(state, humanIndex, mate) {
+  state.controlled[humanIndex] = mate.id;
+  state.humans[humanIndex].manualHold = MANUAL_SWITCH_HOLD;
+  state.humans[humanIndex].receiverId = mate.id;
+}
+
 /** A human's throw-in: to the teammate in the throwing direction, or into space that way. */
 function humanThrow(state, humanIndex, p, frame, long) {
   const dir = playDirection(p, frame);
@@ -409,8 +416,7 @@ function humanThrow(state, humanIndex, p, frame, long) {
   if (mate) {
     tx = mate.x;
     ty = mate.y;
-    state.controlled[humanIndex] = mate.id;
-    state.humans[humanIndex].manualHold = MANUAL_SWITCH_HOLD;
+    handTo(state, humanIndex, mate);
   }
   return throwTo(p.x, p.y, tx, ty);
 }
@@ -436,6 +442,14 @@ function humanIntent(state, humanIndex, p, frame, ballOwner) {
     return intent;
   }
   human.charge = 0;
+  const idle = Math.hypot(intent.dirX, intent.dirY) < 0.1;
+  if (ballOwner === null && human.receiverId === p.id && idle && state.phase === 'play') {
+    // Meet the pass: step towards where the ball is going.
+    const tx = state.ball.x + state.ball.vx * 0.35 - p.x;
+    const ty = state.ball.y + state.ball.vy * 0.35 - p.y;
+    const d = Math.hypot(tx, ty);
+    if (d > 0.3) { intent.dirX = tx / d; intent.dirY = ty / d; }
+  }
   const opponentHasBall = ballOwner !== null && ballOwner.side !== p.side;
   if (opponentHasBall && frame.pass && p.stumble <= 0) tackle(state, p, ballOwner);
   if (opponentHasBall && frame.shootHeld) {

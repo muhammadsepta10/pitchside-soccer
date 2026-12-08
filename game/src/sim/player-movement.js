@@ -34,7 +34,9 @@ export function movePlayer(player, dirX, dirY, sprint, dt) {
     player.facingY = dirY / len;
   }
   player.sprinting = sprinting;
+  // Walking (or standing) restores Stamina fully; running without sprinting only slowly.
+  const walking = Math.hypot(player.vx, player.vy) < RUN_SPEED * 0.6;
   player.stamina = sprinting
     ? Math.max(0, player.stamina - STAMINA_DRAIN * dt)
-    : Math.min(1, player.stamina + STAMINA_RECOVERY * dt);
+    : Math.min(1, player.stamina + STAMINA_RECOVERY * (walking ? 1 : 0.4) * dt);
 }

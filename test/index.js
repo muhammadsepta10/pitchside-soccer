@@ -2,3 +2,4 @@
 // Add each new *.test.js file here.
 import './match.test.js';
 import './restarts.test.js';
+import './actions.test.js';
