@@ -1,0 +1,9 @@
+{
+  "name": "pitchside-soccer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/",
+    "serve": "node serve.ts"
+  }
+}
